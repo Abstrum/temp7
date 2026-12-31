@@ -11,6 +11,9 @@ public class MainActivity extends Activity {
     w.getSettings().setDomStorageEnabled(true);
     w.getSettings().setMediaPlaybackRequiresUserGesture(false);
     w.setWebChromeClient(new WebChromeClient());
+    getWindow().setStatusBarColor(0xFF57C5F2);
+    getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    getWindow().setNavigationBarColor(0xFF0B86A8);
     setContentView(w);
     w.loadUrl("file:///android_asset/index.html");
   }

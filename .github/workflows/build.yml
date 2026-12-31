@@ -16,6 +16,7 @@ jobs:
           curl -fL $J/d3-array@3.2.4/dist/d3-array.min.js -o a.js
           curl -fL $J/d3-geo@3.1.1/dist/d3-geo.min.js -o g.js
           curl -fL $J/mqtt@5.10.1/dist/mqtt.min.js -o m.js
+          for f in 400 700; do curl -fL $J/@fontsource/alexandria@5.1.0/files/alexandria-latin-$f-normal.woff2 -o f$f.woff2; done
           echo -n "const WORLD=" > w.js
           curl -fL https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson >> w.js
       - run: gradle assembleRelease
