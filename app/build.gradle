@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.schlerium.play.geo'
   compileSdk 34
-  defaultConfig { applicationId 'com.schlerium.play.geo'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+  defaultConfig { applicationId 'com.schlerium.play.geo'; minSdk 24; targetSdk 34; versionCode((System.getenv('VERSION_CODE') ?: '1') as int); versionName(System.getenv('VERSION_NAME') ?: '1.0.0') }
   signingConfigs { own {
     storeFile rootProject.file('pickland.p12'); storeType 'pkcs12'
     storePassword 'pickland123'; keyAlias 'pickland'; keyPassword 'pickland123'

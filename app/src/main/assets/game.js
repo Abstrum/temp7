@@ -215,14 +215,18 @@ const who=(n,col)=>`<b style="color:${COL[col]||'#222'}">${esc(n)}</b>`;
 let tlOpen=false;
 function toggleTl(){tlOpen=!tlOpen;update()}
 function timeline(){
-  const s=S,box=$('tl'),h=s.hist||[];box.hidden=!s.started;
-  const rows=s.players.map(p=>`<div class="tlr"><i style="background:${COL[p.col]}" title="${esc(p.n)}"></i>${h.map(r=>{
+  const s=S,box=$('tl'),h=s.hist||[],live=s.started&&!s.found;box.hidden=!s.started;
+  const ids=s.players.map(p=>`<i style="background:${COL[p.col]}" title="${esc(p.n)}"></i>`).join('');
+  const rows=s.players.map(p=>`<div class="tlr">${h.map(r=>{
     const n=r.t[p.id];if(n===undefined)return'<span class="none"></span>';
-    return`<span class="${!r.w?'out':r.w==p.id?'won':'lost'}" title="Round ${r.r}">${n}</span>`}).join('')}</div>`).join('');
-  const before=box.dataset.h;
+    return`<span class="${!r.w?'out':r.w==p.id?'won':'lost'}" title="Round ${r.r}">${n}</span>`}).join('')}${
+    live?`<span class="now" title="Round ${s.round}">${(s.tries||{})[p.id]||''}</span>`:''}</div>`).join('');
+  // keep the reader's place; follow the newest ball only if they were at the end or a new one appeared
+  const old=box.querySelector('.tls'),x=old?old.scrollLeft:0,atEnd=!old||x+old.clientWidth>=old.scrollWidth-8;
+  const count=h.length+(live?1:0),grew=box.dataset.n!=count;box.dataset.n=count;
   put('tl',`<button class="tlh" onclick="toggleTl()" aria-expanded="${tlOpen}">Timeline of tries ${tlOpen?'▴':'▾'}</button>`+
-    (tlOpen?h.length?`<div class="tls">${rows}</div>`:'<div class="tle">Finish a round to see it here.</div>':''));
-  const sc=box.querySelector('.tls');if(sc&&box.dataset.h!==before)sc.scrollLeft=sc.scrollWidth;
+    (tlOpen?`<div class="tlw"><div class="tlids">${ids}</div><div class="tls">${rows}</div></div>`:''));
+  const sc=box.querySelector('.tls');if(sc)sc.scrollLeft=atEnd||grew?sc.scrollWidth:x;
 }
 function update(){
   const s=S,f=s.found,t=s.players[s.turn],my=!s.turnMode||t?.id==uid;

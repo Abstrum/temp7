@@ -5,6 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Set version
+        run: |
+          V=$(bash version.sh)
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "Building $V (build $GITHUB_RUN_NUMBER)"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -26,4 +33,4 @@ jobs:
           rm base.json ind.json picked.json world.json
       - run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
-        with: { name: pickland-apk, path: app/build/outputs/apk/release/*.apk }
+        with: { name: 'pickland-v${{ env.VERSION_NAME }}', path: app/build/outputs/apk/release/*.apk }
