@@ -3,8 +3,8 @@ const fs=require('fs'),read=f=>JSON.parse(fs.readFileSync(f));
 if(process.argv[2]!='check'){
   const keep=new Set(read('base.json').features.map(f=>f.properties.ADM0_A3));
   const features=read('ind.json').features.filter(f=>keep.has(f.properties.ADM0_A3)).map(f=>{
-    const {ADM0_A3,NAME,NAME_LONG,CONTINENT}=f.properties;
-    return{type:'Feature',properties:{ADM0_A3,NAME,NAME_LONG,CONTINENT},geometry:f.geometry};
+    const {ADM0_A3,NAME,NAME_LONG,ADMIN,NAME_EN,CONTINENT}=f.properties;
+    return{type:'Feature',properties:{ADM0_A3,NAME,NAME_LONG,ADMIN,NAME_EN,CONTINENT},geometry:f.geometry};
   });
   fs.writeFileSync('picked.json',JSON.stringify({type:'FeatureCollection',features}));
 }else{

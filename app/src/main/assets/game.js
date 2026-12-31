@@ -13,8 +13,35 @@ const C=WORLD.features.map(f=>{
   const main=polys.map(p=>({type:'Polygon',coordinates:p})).sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0];
   return{f,name:f.properties.NAME_LONG,short:f.properties.NAME,cont:f.properties.CONTINENT,mid:d3.geoCentroid(main),pts:polys.flatMap(p=>p[0])};
 });
-const ALIAS={usa:'united states',us:'united states',uk:'united kingdom',uae:'united arab emirates',drc:'democratic republic of the congo'};
-const find=t=>{t=t.trim().toLowerCase();t=ALIAS[t]||t;return C.findIndex(c=>c.name.toLowerCase()==t||c.short.toLowerCase()==t)};
+// forgiving name matching
+const ALIAS={USA:['usa','us','america'],GBR:['uk','britain','great britain','england'],ARE:['uae'],KOR:['south korea','s korea'],PRK:['north korea','n korea','dprk'],
+  COD:['drc','dr congo','democratic republic of the congo','congo kinshasa'],COG:['republic of the congo','congo brazzaville'],CIV:['ivory coast'],CZE:['czech republic','czechia'],
+  MMR:['burma','myanmar'],SWZ:['swaziland','eswatini'],MKD:['macedonia'],TLS:['east timor','timor leste'],NLD:['holland'],TUR:['turkey','turkiye'],CAF:['car'],BIH:['bosnia'],PNG:['png'],RUS:['russia'],LAO:['laos'],VNM:['vietnam']};
+const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
+const SKIP=['of','the','and','republic','rep','democratic','dem','people','peoples','s','state','states','country','island','islands','is'];
+const KEYS=C.map(c=>{
+  const p=c.f.properties,names=[c.name,c.short,p.ADMIN,p.NAME_EN,...(ALIAS[p.ADM0_A3]||[])].map(norm).filter(Boolean);
+  return{full:names.map(n=>n.replace(/ /g,'')),words:[...new Set(names.flatMap(n=>n.split(' ')))].filter(w=>!SKIP.includes(w))};
+});
+const typo=(a,b)=>{ // true when at most one letter is wrong, missing, extra or swapped
+  if(Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&a[i]==b[i])i++;
+  const x=a.slice(i),y=b.slice(i);
+  return x.slice(1)==y.slice(1)||x.slice(1)==y||x==y.slice(1)||(x[0]==y[1]&&x[1]==y[0]&&x.slice(2)==y.slice(2));
+};
+const matches=t=>{
+  const n=norm(t),j=n.replace(/ /g,'');if(!j)return[];
+  const pick=test=>KEYS.map((k,i)=>test(k)?i:-1).filter(i=>i>=0);
+  let r=pick(k=>k.full.includes(j));if(r.length)return r;
+  const words=n.split(' ').filter(w=>!SKIP.includes(w));
+  if(words.length){
+    r=pick(k=>words.every(w=>k.words.includes(w)));if(r.length)return r;
+    r=pick(k=>words.every(w=>k.words.some(x=>x.startsWith(w)&&w.length>2)));if(r.length)return r;
+  }
+  if(j.length<5)return[];
+  r=pick(k=>k.full.some(f=>typo(j,f)));if(r.length)return r;
+  return pick(k=>words.length&&words.every(w=>k.words.some(x=>w.length>4&&typo(w,x))));
+};
 const km=(a,b)=>{let m=9;for(const p of a.pts)for(const q of b.pts){const d=d3.geoDistance(p,q);if(d<m)m=d}return m*6371};
 const bearing=(a,b)=>{const r=Math.PI/180,l=(b[0]-a[0])*r,p=a[1]*r,q=b[1]*r;return Math.atan2(Math.sin(l)*Math.cos(q),Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(l))};
 
@@ -34,7 +61,7 @@ let secret=0,used=[];
 function newRound(){
   if(used.length>=C.length)used=[];
   do secret=Math.random()*C.length|0;while(used.includes(secret));
-  used.push(secret);H.guesses=[];H.found=null;H.round++;H.left=H.timer;
+  used.push(secret);H.tries={};H.guesses=[];H.found=null;H.round++;H.left=H.timer;
 }
 const COL=['#e8343c','#2563eb','#8b3fd1','#f59e0b','#e83e9c','#222'],MODES=[0,30,60,120];
 const modeName=t=>t?t+' sec':'Freeplay';
@@ -53,9 +80,9 @@ function act(o){
   if(o.t=='g'&&live&&C[o.c]&&!H.guesses.some(g=>g.c==o.c)){
     const g=C[o.c],t=C[secret],hit=o.c==secret,d=hit?0:km(g,t);
     const pts=hit?5:d<1000?4:g.cont==t.cont?3:1;
-    p.pts+=pts;
+    p.pts+=pts;H.tries[p.id]=(H.tries[p.id]||0)+1;
     H.guesses.unshift({k:++H.seq,id:p.id,n:p.n,col:p.col,c:o.c,pts,pct:hit?100:Math.round(Math.max(8,92*(1-d/12000))),brg:bearing(g.mid,t.mid)});
-    if(hit){H.found={id:p.id,n:p.n,c:secret};H.left=7}else if(H.turnMode)next();
+    if(hit){H.found={id:p.id,n:p.n,c:secret};H.left=7;endRound(p.id)}else if(H.turnMode)next();
   }
   sync();
 }
@@ -68,13 +95,17 @@ function tally(){
     else{H.timer=MODES[(MODES.indexOf(H.timer)+1)%4];if(!H.found)H.left=H.timer}
   }
 }
+function endRound(w){
+  const t={};H.players.forEach(p=>t[p.id]=H.tries[p.id]||0);
+  H.hist.push({r:H.round,w,t});H.hist=H.hist.slice(-50);
+}
 const next=()=>H.turn=(H.turn+1)%H.players.length;
 function drop(id){const i=H.players.findIndex(p=>p.id==id);if(i<0)return;H.players.splice(i,1);if(i<H.turn)H.turn--;H.turn%=H.players.length||1}
 function sync(){tally();pub('r/'+hid+'/s',H);apply(H)}
 setInterval(()=>{
   if(H){
     H.players.filter(p=>p.id!=uid&&Date.now()-p.seen>15000).forEach(p=>drop(p.id));
-    if(H.started&&H.left>0&&--H.left==0){if(H.found){if(H.auto)newRound()}else{H.found={id:'',n:'',c:secret};H.left=7}}
+    if(H.started&&H.left>0&&--H.left==0){if(H.found){if(H.auto)newRound()}else{H.found={id:'',n:'',c:secret};H.left=7;endRound('')}}
     sync();
   }else if(hid){send({t:'ping'});if(Date.now()-seenState>12000){alert('Host left or room unavailable');leave()}}
 },1000);
@@ -150,7 +181,7 @@ function settings(){
 function rename(){const v=$('nm').value.replace(/[^\w ]/g,'').trim();if(!v)return;nick=v;save('nick',v);hello();menu()}
 function create(){
   hid=uid;used=[];
-  H={players:[{id:uid,n:me(),pts:0,col:0}],auto:true,note:'',started:false,turnMode:false,timer:0,left:0,turn:0,guesses:[],chat:[],round:0,found:null,seq:0,votes:{turn:[],mode:[]}};
+  H={players:[{id:uid,n:me(),pts:0,col:0}],auto:true,note:'',started:false,turnMode:false,timer:0,left:0,turn:0,guesses:[],chat:[],round:0,hist:[],tries:{},found:null,seq:0,votes:{turn:[],mode:[]}};
   net.subscribe(P+'r/'+hid+'/u');sync();hello();
 }
 function join(id){hid=id;H=null;S=null;seenState=Date.now();net.subscribe(P+'r/'+id+'/s');send({t:'ping'})}
@@ -167,10 +198,10 @@ window.back=()=>{
   return true;
 };
 function game(){
-  page('game',`<div class="bar">${btn('Leave','askLeave()','mini')}<span id="info"></span><span class="side">${H?btn('⚙',"show('cfg')",'mini cf'):''}</span></div><div id="msg"></div>
+  page('game',`<div class="gbar">${btn('Leave','askLeave()','mini')}<span id="info"></span><span class="side">${H?btn('⚙',"show('cfg')",'mini cf'):''}</span></div><div id="msg"></div>
   <div id="globe"><canvas id="cv"></canvas><div id="wave"></div></div>
-  <div class="row" id="pl"></div><div class="row" id="host"></div>
-  <div class="row" id="gr" hidden><input type="text" id="gi" placeholder="Guess" autocomplete="off" oninput="suggest()">${btn('▶','guess()','pri sm')}<span id="sk">${btn('Skip',"send({t:'skip'})",'sm')}</span></div>
+  <div class="row" id="pl"></div><div id="tl"></div><div class="row" id="host"></div>
+  <div class="row" id="gr" hidden><input type="text" id="gi" placeholder="Guess" autocomplete="off" oninput="suggest()" onkeydown="if(event.key=='Enter')guess()">${btn('▶','guess()','pri sm')}<span id="sk">${btn('Skip',"send({t:'skip'})",'sm')}</span></div>
   <div class="row" id="sg"></div><div class="card list" id="gl"></div><div class="card"><div class="list" id="cl"></div>
   <div class="row"><input type="text" id="ci" placeholder="Text">${btn('▶','chat()','pri sm')}</div></div>
   <div class="row votes">${['turn','mode'].map(k=>`<button class="chip" id="v_${k}" onclick="send({t:'vote',k:'${k}'})"></button>`).join('')}</div>
@@ -181,6 +212,18 @@ function game(){
 }
 const put=(id,h)=>{const e=$(id);if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}};
 const who=(n,col)=>`<b style="color:${COL[col]||'#222'}">${esc(n)}</b>`;
+let tlOpen=false;
+function toggleTl(){tlOpen=!tlOpen;update()}
+function timeline(){
+  const s=S,box=$('tl'),h=s.hist||[];box.hidden=!s.started;
+  const rows=s.players.map(p=>`<div class="tlr"><i style="background:${COL[p.col]}" title="${esc(p.n)}"></i>${h.map(r=>{
+    const n=r.t[p.id];if(n===undefined)return'<span class="none"></span>';
+    return`<span class="${!r.w?'out':r.w==p.id?'won':'lost'}" title="Round ${r.r}">${n}</span>`}).join('')}</div>`).join('');
+  const before=box.dataset.h;
+  put('tl',`<button class="tlh" onclick="toggleTl()" aria-expanded="${tlOpen}">Timeline of tries ${tlOpen?'▴':'▾'}</button>`+
+    (tlOpen?h.length?`<div class="tls">${rows}</div>`:'<div class="tle">Finish a round to see it here.</div>':''));
+  const sc=box.querySelector('.tls');if(sc&&box.dataset.h!==before)sc.scrollLeft=sc.scrollWidth;
+}
 function update(){
   const s=S,f=s.found,t=s.players[s.turn],my=!s.turnMode||t?.id==uid;
   $('info').textContent=(s.turnMode?'Turn: '+(my?'yours':t?.n):'Everyone guesses')+(s.timer&&!f?' · '+s.left+'s':'');
@@ -196,6 +239,7 @@ function update(){
   put('gl','<b>Guesses</b>'+s.guesses.map(g=>`<div>${who(g.n,g.col)}: ${esc(C[g.c].name)} ${g.pct}% (+${g.pts})</div>`).join(''));
   put('cl','<b>Chat</b>'+s.chat.map(x=>`<div>${esc(x)}</div>`).reverse().join(''));
   put('pl',s.players.map((p,i)=>`<div class="av1${s.turnMode&&i==s.turn?' turn':''}"><i style="background:${COL[p.col]}"></i>${who(p.n,p.col)}<br>${p.pts}</div>`).join(''));
+  timeline();
   for(const k of ['turn','mode']){
     const v=s.votes[k],b=$('v_'+k);
     b.textContent=(k=='turn'?'Turns '+(s.turnMode?'off':'on'):'Time')+` · vote ${v.length}/${Math.floor(s.players.length/2)+1}`;
@@ -203,8 +247,22 @@ function update(){
   }
   draw();
 }
-function suggest(){const v=$('gi').value.toLowerCase();$('sg').innerHTML=v?C.map((c,i)=>[c,i]).filter(([c])=>c.name.toLowerCase().startsWith(v)).slice(0,4).map(([c,i])=>btn(esc(c.name),`guess(${i})`,'sm')).join(''):''}
-function guess(i){i??=find($('gi').value);if(i<0)return pop('No such country','#0d3b5e');if(S.guesses.some(g=>g.c==i))return pop('Already guessed','#e8683a');send({t:'g',c:i});$('gi').value='';$('sg').innerHTML=''}
+const chips=ids=>$('sg').innerHTML=ids.map(i=>btn(esc(C[i].name),`guess(${i})`,'sm')).join('');
+function suggest(){
+  const v=norm($('gi').value);if(!v)return chips([]);
+  const starts=C.map((c,i)=>i).filter(i=>KEYS[i].full.some(f=>f.startsWith(v.replace(/ /g,''))));
+  chips([...new Set([...starts,...matches(v)])].slice(0,5));
+}
+function guess(i){
+  if(i===undefined){
+    const all=matches($('gi').value),open=all.filter(x=>!S.guesses.some(g=>g.c==x));
+    if(!all.length)return pop('No such country','#0d3b5e');
+    if(all.length>1&&open.length>1){chips(open.slice(0,6));return pop('Which one?','#0d3b5e')}
+    i=open.length?open[0]:all[0];
+  }
+  if(S.guesses.some(g=>g.c==i))return pop('Already guessed','#e8683a');
+  send({t:'g',c:i});$('gi').value='';$('sg').innerHTML='';
+}
 function chat(){const x=$('ci').value.trim();if(x)send({t:'chat',x});$('ci').value=''}
 
 // globe
