@@ -1,0 +1,23 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Fetch libraries and borders
+        run: |
+          cd app/src/main/assets
+          J=https://cdn.jsdelivr.net/npm
+          curl -fL $J/d3-array@3.2.4/dist/d3-array.min.js -o a.js
+          curl -fL $J/d3-geo@3.1.1/dist/d3-geo.min.js -o g.js
+          curl -fL $J/mqtt@5.10.1/dist/mqtt.min.js -o m.js
+          echo -n "const WORLD=" > w.js
+          curl -fL https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson >> w.js
+      - run: gradle assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: pickland-apk, path: app/build/outputs/apk/release/*.apk }
