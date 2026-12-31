@@ -30,7 +30,7 @@ jobs:
           node ../../../../map.js
           npx -y mapshaper@0.6.102 picked.json -simplify 2% keep-shapes -filter-islands min-area=2000km2 remove-empty -o precision=0.01 format=geojson world.json
           node ../../../../map.js check
-          rm base.json ind.json picked.json world.json
+          rm base.json ind.json picked.json small.json world.json
       - run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: 'pickland-v${{ env.VERSION_NAME }}', path: app/build/outputs/apk/release/*.apk }

@@ -11,12 +11,13 @@ const C=WORLD.features.map(f=>{
   const g=f.geometry,polys=(g.type=='Polygon'?[g.coordinates]:g.coordinates);
   polys.forEach(p=>{if(d3.geoArea({type:'Polygon',coordinates:p})>2*Math.PI)p.forEach(r=>r.reverse())});
   const main=polys.map(p=>({type:'Polygon',coordinates:p})).sort((a,b)=>d3.geoArea(b)-d3.geoArea(a))[0];
-  return{f,name:f.properties.NAME_LONG,short:f.properties.NAME,cont:f.properties.CONTINENT,mid:d3.geoCentroid(main),pts:polys.flatMap(p=>p[0])};
+  return{f,name:f.properties.NAME_LONG,short:f.properties.NAME,cont:f.properties.CONTINENT,tiny:!!f.properties.TINY,mid:d3.geoCentroid(main),pts:polys.flatMap(p=>p[0])};
 });
 // forgiving name matching
 const ALIAS={USA:['usa','us','america'],GBR:['uk','britain','great britain','england'],ARE:['uae'],KOR:['south korea','s korea'],PRK:['north korea','n korea','dprk'],
   COD:['drc','dr congo','democratic republic of the congo','congo kinshasa'],COG:['republic of the congo','congo brazzaville'],CIV:['ivory coast'],CZE:['czech republic','czechia'],
-  MMR:['burma','myanmar'],SWZ:['swaziland','eswatini'],MKD:['macedonia'],TLS:['east timor','timor leste'],NLD:['holland'],TUR:['turkey','turkiye'],CAF:['car'],BIH:['bosnia'],PNG:['png'],RUS:['russia'],LAO:['laos'],VNM:['vietnam']};
+  MMR:['burma','myanmar'],SWZ:['swaziland','eswatini'],MKD:['macedonia'],TLS:['east timor','timor leste'],NLD:['holland'],TUR:['turkey','turkiye'],CAF:['car'],BIH:['bosnia'],PNG:['png'],RUS:['russia'],LAO:['laos'],VNM:['vietnam'],
+  CPV:['cape verde'],FSM:['micronesia'],VAT:['vatican','vatican city','holy see'],STP:['sao tome'],KNA:['st kitts','saint kitts'],LCA:['st lucia','saint lucia'],VCT:['st vincent','saint vincent']};
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
 const SKIP=['of','the','and','republic','rep','democratic','dem','people','peoples','s','state','states','country','island','islands','is'];
 const KEYS=C.map(c=>{
@@ -307,6 +308,10 @@ function paint(){
     x.save();x.translate(...s);x.rotate(n);x.beginPath();x.moveTo(9,-2);x.lineTo(18,-2);x.lineTo(18,-7);x.lineTo(28,0);x.lineTo(18,7);x.lineTo(18,2);x.lineTo(9,2);x.closePath();
     x.fillStyle='#f50';x.fill();x.lineWidth=1;x.strokeStyle='#0d3b5e';x.stroke();x.restore();
   });
+  // tiny countries are too small to see: always a speck, and a ring once guessed or revealed
+  const lit=new Set(S.guesses.map(g=>g.c));if(S.found)lit.add(S.found.c);
+  C.forEach((c,i)=>{if(!c.tiny||!front(c.mid))return;const on=lit.has(i);x.beginPath();x.arc(...pr(c.mid),on?11:2,0,7);
+    x.lineWidth=on?3:1;x.strokeStyle=on?'#3fa300':'#8a6a32';if(!on){x.fillStyle='#fbf0cd';x.fill()}x.stroke()});
   dots();
 }
 nick?menu():settings();
