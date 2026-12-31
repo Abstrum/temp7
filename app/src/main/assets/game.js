@@ -47,7 +47,7 @@ function act(o){
   p.seen=Date.now();p.n=String(o.n).slice(0,20);
   if(o.t=='ping')return sync();
   if(o.t=='chat'){H.chat.push(p.n+': '+String(o.x).slice(0,80));H.chat=H.chat.slice(-100)}
-  if(o.t=='vote'&&H.votes[o.k]){const v=H.votes[o.k],i=v.indexOf(p.id);i<0?v.push(p.id):v.splice(i,1)}
+  if(o.t=='vote'&&H.votes[o.k]){const v=H.votes[o.k],i=v.indexOf(p.id);if(i<0){v.push(p.id);H.auto=false;H.note=p.n+' voted: automatch is off'}else v.splice(i,1)}
   const mine=!H.turnMode||H.players[H.turn]==p,live=H.started&&!H.found&&mine;
   if(o.t=='skip'&&live&&H.turnMode)next();
   if(o.t=='g'&&live&&C[o.c]&&!H.guesses.some(g=>g.c==o.c)){
@@ -74,10 +74,18 @@ function sync(){tally();pub('r/'+hid+'/s',H);apply(H)}
 setInterval(()=>{
   if(H){
     H.players.filter(p=>p.id!=uid&&Date.now()-p.seen>15000).forEach(p=>drop(p.id));
-    if(H.started&&H.left>0&&--H.left==0){if(H.found)newRound();else{H.found={id:'',n:'',c:secret};H.left=7}}
+    if(H.started&&H.left>0&&--H.left==0){if(H.found){if(H.auto)newRound()}else{H.found={id:'',n:'',c:secret};H.left=7}}
     sync();
   }else if(hid){send({t:'ping'});if(Date.now()-seenState>12000){alert('Host left or room unavailable');leave()}}
 },1000);
+function hostSet(k){
+  if(k=='auto'){H.auto=!H.auto;if(H.auto){H.note='';if(H.found&&H.left<=0)newRound()}}
+  if(k=='turn'){H.turnMode=!H.turnMode;H.turn=0;H.votes.turn=[]}
+  if(k=='time'){H.timer=MODES[(MODES.indexOf(H.timer)+1)%4];H.votes.mode=[];if(H.started&&!H.found)H.left=H.timer}
+  sync();
+}
+const show=(id,on=true)=>{const e=$(id);if(e)e.hidden=!on};
+const askLeave=()=>show('lv');
 const hello=()=>{if(nick&&net.connected)pub('p/'+uid,{n:me(),open:!!H&&!H.started&&H.players.length<MAX})};
 setInterval(()=>{hello();if(screen=='menu')players()},3000);
 
@@ -142,7 +150,7 @@ function settings(){
 function rename(){const v=$('nm').value.replace(/[^\w ]/g,'').trim();if(!v)return;nick=v;save('nick',v);hello();menu()}
 function create(){
   hid=uid;used=[];
-  H={players:[{id:uid,n:me(),pts:0}],started:false,turnMode:false,timer:0,left:0,turn:0,guesses:[],chat:[],round:0,found:null,seq:0,votes:{turn:[],mode:[]}};
+  H={players:[{id:uid,n:me(),pts:0,col:0}],auto:true,note:'',started:false,turnMode:false,timer:0,left:0,turn:0,guesses:[],chat:[],round:0,found:null,seq:0,votes:{turn:[],mode:[]}};
   net.subscribe(P+'r/'+hid+'/u');sync();hello();
 }
 function join(id){hid=id;H=null;S=null;seenState=Date.now();net.subscribe(P+'r/'+id+'/s');send({t:'ping'})}
@@ -150,15 +158,24 @@ function leave(){
   if(hid){if(!H)send({t:'leave'});net.unsubscribe([P+'r/'+hid+'/s',P+'r/'+hid+'/u'])}
   hid=H=S=null;lastFound='';lastRound=0;lastSeq=null;hold=false;menu();
 }
-window.back=()=>{if(screen=='menu'||!nick)return false;screen=='game'?leave():menu();return true};
+window.back=()=>{
+  if(screen=='menu'||!nick)return false;
+  if(screen!='game')menu();
+  else if(!$('lv').hidden)show('lv',false);
+  else if($('cfg')&&!$('cfg').hidden)show('cfg',false);
+  else askLeave();
+  return true;
+};
 function game(){
-  page('game',`<div class="row top">${btn('✕','leave()','sm')}<span id="info"></span></div><div id="msg"></div>
+  page('game',`<div class="bar">${btn('Leave','askLeave()','mini')}<span id="info"></span><span class="side">${H?btn('⚙',"show('cfg')",'mini cf'):''}</span></div><div id="msg"></div>
   <div id="globe"><canvas id="cv"></canvas><div id="wave"></div></div>
-  <div class="row" id="host"></div>
-  <div class="row"><input type="text" id="gi" placeholder="Guess" autocomplete="off" oninput="suggest()">${btn('▶','guess()','pri sm')}<span id="sk">${btn('Skip',"send({t:'skip'})",'sm')}</span></div>
+  <div class="row" id="pl"></div><div class="row" id="host"></div>
+  <div class="row" id="gr" hidden><input type="text" id="gi" placeholder="Guess" autocomplete="off" oninput="suggest()">${btn('▶','guess()','pri sm')}<span id="sk">${btn('Skip',"send({t:'skip'})",'sm')}</span></div>
   <div class="row" id="sg"></div><div class="card list" id="gl"></div><div class="card"><div class="list" id="cl"></div>
-  <div class="row"><input type="text" id="ci" placeholder="Text">${btn('▶','chat()','pri sm')}</div></div><div class="row" id="pl"></div>
-  <div class="row votes">${['turn','mode'].map(k=>`<button class="chip" id="v_${k}" onclick="send({t:'vote',k:'${k}'})"></button>`).join('')}</div>`);
+  <div class="row"><input type="text" id="ci" placeholder="Text">${btn('▶','chat()','pri sm')}</div></div>
+  <div class="row votes">${['turn','mode'].map(k=>`<button class="chip" id="v_${k}" onclick="send({t:'vote',k:'${k}'})"></button>`).join('')}</div>
+  <div class="modal" id="lv" hidden><div class="box"><b>Leave this room?</b>${H?'<p>You are the host, so the room will close.</p>':''}<div class="row">${btn('Stay',"show('lv',false)",'sm')}${btn('Leave','leave()','pri sm')}</div></div></div>
+  ${H?'<div class="modal" id="cfg" hidden><div class="box"><b>Room settings</b><p id="note"></p><div id="opts"></div></div></div>':''}`);
   if(H)$('host').innerHTML=`<span id="st">${btn('Start',"H.started=true;newRound();sync();hello()",'pri')}</span>`;
   globe();
 }
@@ -167,15 +184,21 @@ const who=(n,col)=>`<b style="color:${COL[col]||'#222'}">${esc(n)}</b>`;
 function update(){
   const s=S,f=s.found,t=s.players[s.turn],my=!s.turnMode||t?.id==uid;
   $('info').textContent=(s.turnMode?'Turn: '+(my?'yours':t?.n):'Everyone guesses')+(s.timer&&!f?' · '+s.left+'s':'');
-  put('msg',f?`<div class="land">${esc(C[f.c].name)}</div><div class="sub"><span>${f.n?esc(f.n)+' found it':'time up'}</span> <small>next in ${s.left} sec</small></div>`:s.started?'':'<div class="sub"><small>Waiting for host to start</small></div>');
+  put('msg',f?`<div class="land">${esc(C[f.c].name)}</div><div class="sub"><span>${f.n?esc(f.n)+' found it':'time up'}</span> <small>${s.auto?'next in '+s.left+' sec':'waiting for host'}</small></div>`:s.started?'':'<div class="sub"><small>Waiting for host to start</small></div>');
   if($('st'))$('st').hidden=s.started;
+  show('gr',s.started);show('sg',s.started);
+  if(H){
+    document.querySelector('.cf').classList.toggle('alert',!s.auto);
+    put('note',esc(s.note));
+    put('opts',btn('Automatch: '+(s.auto?'on':'off'),"hostSet('auto')")+btn('Turns: '+(s.turnMode?'on':'off'),"hostSet('turn')")+btn('Time: '+modeName(s.timer),"hostSet('time')")+btn('Done',"show('cfg',false)",'pri sm'));
+  }
   $('sk').hidden=!(s.turnMode&&my&&s.started&&!f);
   put('gl','<b>Guesses</b>'+s.guesses.map(g=>`<div>${who(g.n,g.col)}: ${esc(C[g.c].name)} ${g.pct}% (+${g.pts})</div>`).join(''));
   put('cl','<b>Chat</b>'+s.chat.map(x=>`<div>${esc(x)}</div>`).reverse().join(''));
   put('pl',s.players.map((p,i)=>`<div class="av1${s.turnMode&&i==s.turn?' turn':''}"><i style="background:${COL[p.col]}"></i>${who(p.n,p.col)}<br>${p.pts}</div>`).join(''));
   for(const k of ['turn','mode']){
     const v=s.votes[k],b=$('v_'+k);
-    b.textContent=(k=='turn'?'Turns '+(s.turnMode?'off':'on'):modeName(MODES[(MODES.indexOf(s.timer)+1)%4]))+` · vote ${v.length}/${Math.floor(s.players.length/2)+1}`;
+    b.textContent=(k=='turn'?'Turns '+(s.turnMode?'off':'on'):'Time')+` · vote ${v.length}/${Math.floor(s.players.length/2)+1}`;
     b.classList.toggle('on',v.includes(uid));
   }
   draw();

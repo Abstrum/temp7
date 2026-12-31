@@ -17,8 +17,13 @@ jobs:
           curl -fL $J/d3-geo@3.1.1/dist/d3-geo.min.js -o g.js
           curl -fL $J/mqtt@5.10.1/dist/mqtt.min.js -o m.js
           for f in 400 700; do curl -fL $J/@fontsource/alexandria@5.1.0/files/alexandria-latin-$f-normal.woff2 -o f$f.woff2; done
-          echo -n "const WORLD=" > w.js
-          curl -fL https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson >> w.js
+          NE=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson
+          curl -fL $NE/ne_110m_admin_0_countries.geojson -o base.json
+          curl -fL $NE/ne_10m_admin_0_countries_ind.geojson -o ind.json
+          node ../../../../map.js
+          npx -y mapshaper@0.6.102 picked.json -simplify 2% keep-shapes -filter-islands min-area=2000km2 remove-empty -o precision=0.01 format=geojson world.json
+          node ../../../../map.js check
+          rm base.json ind.json picked.json world.json
       - run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: pickland-apk, path: app/build/outputs/apk/release/*.apk }
