@@ -55,3 +55,7 @@ details.card{padding-right:48px!important}
 .tlr .out{background:#9aa0a6;color:#fff}
 .tlr .now{background:#fff;color:#000}
 .tlr .none{border:2px dashed #9aa0a6}
+
+/* no text highlighting, except guesses, chat and typing boxes */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,#gl,#cl{-webkit-user-select:text;user-select:text}

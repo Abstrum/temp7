@@ -271,20 +271,32 @@ function guess(i){
 function chat(){const x=$('ci').value.trim();if(x)send({t:'chat',x});$('ci').value=''}
 
 // globe
-let rot=[-15,-5],zoom=1,cv,W,Ht;
+let rot=[-15,-5],zoom=1,cv,W,Ht,tag_=null,tagTimer,pinPos=[];
 function globe(){
   cv=$('cv');W=$('globe').clientWidth;Ht=Math.min(W,innerHeight*.45);const r=devicePixelRatio;
   cv.width=W*r;cv.height=Ht*r;cv.style.height=Ht+'px';cv.getContext('2d').scale(r,r);
   const pts=new Map();let gap=0;
   const clamp=z=>Math.min(6,Math.max(.8,z));
-  cv.onpointerdown=e=>{cancelAnimationFrame(spin);cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
-  cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+  let tap=null;
+  cv.onpointerdown=e=>{cancelAnimationFrame(spin);cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);
+    tap=pts.size==1?{x:e.clientX,y:e.clientY,t:Date.now()}:null}; // a second finger means pinch, not tap
+  cv.onpointerup=e=>{pts.delete(e.pointerId);gap=0;
+    if(tap&&Date.now()-tap.t<600&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<10){const b=cv.getBoundingClientRect();tapPin(e.clientX-b.left,e.clientY-b.top)}
+    tap=null};
+  cv.onpointercancel=e=>{pts.delete(e.pointerId);gap=0;tap=null};
   cv.onpointermove=e=>{
     const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,e);
     if(pts.size==2){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)zoom=clamp(zoom*d/gap);gap=d}
     else{const k=.3/zoom;rot=[rot[0]+(e.clientX-o.clientX)*k,Math.max(-85,Math.min(85,rot[1]-(e.clientY-o.clientY)*k))]}
     draw();
   };
+}
+// name of the tapped pin: only on this phone, never sent to others
+function tapPin(px,py){
+  let best=null,d=24;
+  pinPos.forEach(p=>{const n=Math.hypot(p.x-px,p.y-py);if(n<d){d=n;best=p}});
+  if(!best)return;
+  tag_=best.c;clearTimeout(tagTimer);tagTimer=setTimeout(()=>{tag_=null;draw()},1800);draw();
 }
 let queued=false;
 function draw(){if(!queued){queued=true;requestAnimationFrame(paint)}}
@@ -313,5 +325,14 @@ function paint(){
   C.forEach((c,i)=>{if(!c.tiny||!front(c.mid))return;const on=lit.has(i);x.beginPath();x.arc(...pr(c.mid),on?11:2,0,7);
     x.lineWidth=on?3:1;x.strokeStyle=on?'#3fa300':'#8a6a32';if(!on){x.fillStyle='#fbf0cd';x.fill()}x.stroke()});
   dots();
+  pinPos=S.guesses.filter(g=>front(C[g.c].mid)).map(g=>{const[px,py]=pr(C[g.c].mid);return{c:g.c,x:px,y:py}});
+  const t=pinPos.find(p=>p.c===tag_);
+  if(t){
+    x.font='700 14px '+getComputedStyle(cv).fontFamily;
+    const name=C[t.c].name,w=x.measureText(name).width+22,h=28;
+    const left=Math.max(4,Math.min(W-w-4,t.x-w/2)),top=t.y-h-14<4?t.y+14:t.y-h-14;
+    x.beginPath();x.roundRect(left,top,w,h,14);x.fillStyle='#fbf0cd';x.fill();x.lineWidth=2.5;x.strokeStyle='#c99c4c';x.stroke();
+    x.fillStyle='#0d3b5e';x.textAlign='center';x.textBaseline='middle';x.fillText(name,left+w/2,top+h/2+1);
+  }
 }
 nick?menu():settings();
