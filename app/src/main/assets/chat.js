@@ -20,7 +20,7 @@ function gshow(){
   for(const[id,m]of gmsg)if(!alive(m.t)){gmsg.delete(id);unread.delete(id)}
   const b=$('gcb');if(b)b.textContent='Global chat'+(unread.size?' ('+unread.size+')':'');
   const box=$('gclist');if(!box)return;
-  const h=[...gmsg.values()].sort((a,b)=>a.t-b.t).map(m=>`<div><b>${esc(m.n)}</b>: ${esc(m.x)} <small>${new Date(m.t).toTimeString().slice(0,5)}</small></div>`).join('')||'<div>No messages in the last hour.</div>';
+  const h=[...gmsg.values()].sort((a,b)=>a.t-b.t).map(m=>`<div><b style="color:${COL[[...m.n].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length]}">${esc(m.n)}</b>: ${esc(m.x)} <small>${new Date(m.t).toTimeString().slice(0,5)}</small></div>`).join('')||'<div>No messages in the last hour.</div>';
   if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;box.scrollTop=box.scrollHeight}
 }
 function gchat(){

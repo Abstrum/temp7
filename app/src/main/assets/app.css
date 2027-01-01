@@ -61,3 +61,13 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,#gl,#cl{-webkit-user-select:text;user-select:text}
 
 #gclist{max-height:50vh;overflow-y:auto;margin-bottom:10px;overflow-wrap:anywhere}
+
+/* suggestions float above the guess box and take no space when empty */
+#gw{position:relative}
+#sg{position:absolute;left:0;right:0;bottom:100%;margin:0 0 6px;padding:8px;z-index:5;max-height:42vh;overflow:auto;border-radius:20px;background:#fbf0cdee;box-shadow:0 0 0 2px #c99c4c}
+#sg:empty{display:none}
+#pl{margin:6px 0 14px}
+#gu{margin:10px 0}
+.modal .box{max-height:85vh;overflow:auto}
+.bub{position:fixed;right:10px;bottom:0;max-width:70vw;z-index:15;pointer-events:none;text-align:left;overflow-wrap:anywhere;padding:8px 14px;border-radius:18px 18px 4px 18px;background:#fbf0cd;border:2px solid #c99c4c;color:#0d3b5e;animation:rise 3.5s linear forwards}
+@keyframes rise{0%{transform:translateY(100%);opacity:0}8%{opacity:1}65%{opacity:1}100%{transform:translateY(-50vh);opacity:0}}
