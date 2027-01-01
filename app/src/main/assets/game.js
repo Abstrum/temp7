@@ -47,7 +47,7 @@ const km=(a,b)=>{let m=9;for(const p of a.pts)for(const q of b.pts){const d=d3.g
 const bearing=(a,b)=>{const r=Math.PI/180,l=(b[0]-a[0])*r,p=a[1]*r,q=b[1]*r;return Math.atan2(Math.sin(l)*Math.cos(q),Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(l))};
 
 // network
-const net=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+const net=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{protocolVersion:5});
 const pub=(t,o)=>net.publish(P+t,JSON.stringify(o));
 net.on('connect',()=>{net.subscribe(P+'p/+');if(hid)net.subscribe(P+'r/'+hid+(H?'/u':'/s'))});
 net.on('message',(t,m)=>{let o;try{o=JSON.parse(m)}catch(e){return}
@@ -164,7 +164,7 @@ function beep(f){if(!sound)return;const a=beep.a||(beep.a=new AudioContext()),o=
 const btn=(t,f,c='wide')=>`<button class="btn ${c}" onclick="${f}">${t}</button>`;
 function page(name,html){screen=name;$('app').innerHTML=html}
 function menu(){
-  page('menu',`<h1>PICKLAND</h1>${btn('Create Room','create()')}${btn('achievements','achievements()')}${btn('About','about()')}${btn('⚙','settings()','')}
+  page('menu',`<h1>PICKLAND</h1>${btn('Create Room','create()')}<button class="btn wide" id="gcb" onclick="gchat()">Global chat</button>${btn('achievements','achievements()')}${btn('About','about()')}${btn('⚙','settings()','')}
   <details class="card"><summary>Player online <b id="count" style="float:right">00</b></summary><div id="who" style="max-height:25vh;overflow:auto"></div></details>`);players();
 }
 function players(){

@@ -59,3 +59,5 @@ details.card{padding-right:48px!important}
 /* no text highlighting, except guesses, chat and typing boxes */
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,#gl,#cl{-webkit-user-select:text;user-select:text}
+
+#gclist{max-height:50vh;overflow-y:auto;margin-bottom:10px;overflow-wrap:anywhere}
